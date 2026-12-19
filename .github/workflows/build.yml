@@ -302,9 +302,35 @@ jobs:
 
       - name: Build release APK
         working-directory: ${{ env.PROJECT_ROOT }}/android
+        shell: bash
         run: |
-          set -eux
-          gradle --no-daemon --stacktrace assembleRelease
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt/3"
+            set +e
+            gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle-build-attempt-$attempt.log"
+            gradle_status=${PIPESTATUS[0]}
+            set -e
+
+            if [ "$gradle_status" -eq 0 ]; then
+              echo "Gradle build completed successfully."
+              exit 0
+            fi
+
+            if grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "$RUNNER_TEMP/gradle-build-attempt-$attempt.log"; then
+              if [ "$attempt" -lt 3 ]; then
+                delay=$((attempt * 45))
+                echo "Maven Central rate-limited the download (HTTP 429). Retrying in ${delay}s..."
+                sleep "$delay"
+              else
+                echo "Maven Central continued returning HTTP 429 after 3 attempts."
+                exit "$gradle_status"
+              fi
+            else
+              echo "Gradle failed for a reason other than HTTP 429; stopping without masking the error."
+              exit "$gradle_status"
+            fi
+          done
 
       - name: Verify and rename APK
         working-directory: ${{ env.PROJECT_ROOT }}
