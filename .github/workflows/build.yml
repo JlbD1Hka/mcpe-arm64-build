@@ -17,7 +17,9 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake ninja-build python3 curl unzip zip             git wget e2fsprogs libboost-dev
+          sudo apt-get install -y \
+            build-essential cmake ninja-build python3 curl unzip zip \
+            git wget e2fsprogs libboost-dev
 
       - name: Extract project archive
         shell: bash
@@ -97,8 +99,18 @@ jobs:
           set -eux
           ZB="$PROJECT_ROOT/upstream/ZettaBridge"
           OUT="$ZB/build/android-arm64"
-          cmake -S "$ZB" -B "$OUT" -G Ninja             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake"             -DANDROID_ABI=arm64-v8a             -DANDROID_PLATFORM=android-29             -DCMAKE_BUILD_TYPE=Release             -DZB_BUILD_TESTS=OFF             -DBoost_INCLUDE_DIR=/usr/include \
-            -DCMAKE_CXX_FLAGS="-I/usr/include"
+          BOOST_INCLUDE_ROOT="$RUNNER_TEMP/boost-include"
+          mkdir -p "$BOOST_INCLUDE_ROOT"
+          ln -sfn /usr/include/boost "$BOOST_INCLUDE_ROOT/boost"
+          test -f "$BOOST_INCLUDE_ROOT/boost/icl/interval_set.hpp"
+          cmake -S "$ZB" -B "$OUT" -G Ninja \\
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \\
+            -DANDROID_ABI=arm64-v8a \\
+            -DANDROID_PLATFORM=android-29 \\
+            -DCMAKE_BUILD_TYPE=Release \\
+            -DZB_BUILD_TESTS=OFF \\
+            -DBoost_INCLUDE_DIR="$BOOST_INCLUDE_ROOT" \\
+            -DCMAKE_CXX_FLAGS="-I$BOOST_INCLUDE_ROOT"
           ninja -C "$OUT" zbridge zbproxy
 
       - name: Build runtime bundle
@@ -129,7 +141,13 @@ jobs:
           done
           test -s "$INPUTS/res/mipmap-mdpi/ic_launcher.png"
           mkdir -p "$HOME/.mcpe-arm64"
-          keytool -genkeypair -keystore "$HOME/.mcpe-arm64/release.jks" -storetype PKCS12             -alias mcpe-arm64 -keyalg RSA -keysize 3072 -validity 10000             -storepass changeit -keypass changeit             -dname "CN=Minecraft PE arm64 local build" -noprompt
+          keytool -genkeypair \\
+            -keystore "$HOME/.mcpe-arm64/release.jks" \\
+            -storetype PKCS12 \\
+            -alias mcpe-arm64 \\
+            -keyalg RSA -keysize 3072 -validity 10000 \\
+            -storepass changeit -keypass changeit \\
+            -dname "CN=Minecraft PE arm64 local build" -noprompt
           {
             echo "storeFile=$HOME/.mcpe-arm64/release.jks"
             echo "storePassword=changeit"
