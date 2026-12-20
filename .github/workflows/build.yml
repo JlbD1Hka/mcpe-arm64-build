@@ -25,13 +25,14 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          ARCHIVE="$(find . -maxdepth 1 -type f -name 'mcpe-arm64-main.zip' -print -quit)"
+          ARCHIVE="$(find . -maxdepth 1 -type f -name 'mcpe-arm64-lumi-client.zip' -print -quit)"
           test -n "$ARCHIVE"
           mkdir project
           unzip -q "$ARCHIVE" -d project
           echo "PROJECT_ROOT=$GITHUB_WORKSPACE/project/mcpe-arm64-main" >> "$GITHUB_ENV"
           test -f project/mcpe-arm64-main/tools/build_apk.sh
           test -f project/mcpe-arm64-main/upstream/ZettaBridge/tools/extract_sysroot.sh
+          test -f project/mcpe-arm64-main/tools/patch_lumi_ui.py
 
       - name: Download original game APK from private Release
         env:
